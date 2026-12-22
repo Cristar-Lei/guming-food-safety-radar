@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% set title = "错误" %}
+{% block content %}
+<section class="panel"><h1>出错了</h1><p>{{ message }}</p><a class="btn" href="{{ url_for('dashboard') }}">返回仪表盘</a></section>
+{% endblock %}
+

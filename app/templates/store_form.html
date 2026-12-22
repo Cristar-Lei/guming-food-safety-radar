@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% set title = title %}
+{% block content %}
+<section class="page-head"><div><h1>{{ title }}</h1><p class="muted">门店编码必须唯一；区域标签格式为大区-省-市-区，例如 <code>华东-浙江-杭州-拱墅</code>。Open ID 仅用于卡片 @ 提醒，可留空。</p></div></section>
+<form class="panel form-grid" method="post">
+  <label>门店编码<input name="store_code" required value="{{ store.get('store_code','') if store else '' }}"></label>
+  <label>门店名称<input name="name" required value="{{ store.get('name','') if store else '' }}"></label>
+  <label>区域标签<input name="region" value="{{ store.get('region','') if store else '' }}" placeholder="例如：华东-浙江-杭州-拱墅"></label>
+  <label>城市<input name="city" value="{{ store.get('city','') if store else '' }}" placeholder="例如：杭州"></label>
+  <label class="span-2">地址<input name="address" value="{{ store.get('address','') if store else '' }}"></label>
+  <label>区域经理<input name="manager_name" value="{{ store.get('manager_name','') if store else '' }}"></label>
+  <label>区域经理 Open ID<input name="manager_open_id" value="{{ store.get('manager_open_id','') if store else '' }}"></label>
+  <label>店长<input name="supervisor_name" value="{{ store.get('supervisor_name','') if store else '' }}"></label>
+  <label>店长 Open ID<input name="supervisor_open_id" value="{{ store.get('supervisor_open_id','') if store else '' }}"></label>
+  <label>状态
+    <select name="status">
+      <option value="active" {{ 'selected' if not store or store.get('status') == 'active' else '' }}>启用</option>
+      <option value="inactive" {{ 'selected' if store and store.get('status') == 'inactive' else '' }}>停用</option>
+    </select>
+  </label>
+  <div class="form-actions span-2">
+    <button class="btn btn-primary" type="submit">保存</button>
+    <a class="btn" href="{{ url_for('store_list') }}">取消</a>
+  </div>
+</form>
+{% endblock %}
+

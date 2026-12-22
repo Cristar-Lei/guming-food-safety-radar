@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+{% set title = "风险面板" %}
+{% block content %}
+<section class="page-head">
+  <div>
+    <h1>风险面板</h1>
+    <p class="muted">按风险等级查看门店风险记录；筛选按钮按大区、城市组织，点击记录可查看证据、AI 建议和处理情况。</p>
+  </div>
+  <div class="actions">
+    <a class="btn" href="{{ url_for('dashboard') }}">返回仪表盘</a>
+  </div>
+</section>
+
+<div class="alert alert-info">
+  AI 建议由后台自动生成：{{ '运行中' if insight_status.running else '未运行' }} · 每 {{ insight_status.interval_seconds }} 秒检查一次 · 待补齐 {{ insight_status.pending }} 条 · 最近生成 {{ insight_status.last_generated }} 条 · 最近检查 {{ insight_status.last_tick_at|dt }}。
+  {% if insight_status.last_error %}<br><span class="text-warn">最近错误：{{ insight_status.last_error }}</span>{% endif %}
+</div>
+
+<section class="panel">
+  <div class="scope-nav">
+    <div class="scope-row">
+      <span class="scope-label">数据日期</span>
+      <form class="date-filter-box" method="get" action="{{ url_for('risk_list') }}">
+        <input type="hidden" name="level" value="{{ level_filter }}">
+        <input type="hidden" name="macro" value="{{ selected_scope.macro }}">
+        <input type="hidden" name="city" value="{{ selected_scope.city }}">
+        <input type="date" name="date"
+               value="{{ date_filter if date_filter not in ['', 'all'] else '' }}"
+               {% if date_options %}min="{{ date_options|last }}" max="{{ date_options|first }}"{% endif %}
+               aria-label="选择数据日期"
+               onchange="this.form.submit()">
+      </form>
+      <a class="scope-btn {{ 'active' if date_filter == 'all' else '' }}"
+         href="{{ url_for('risk_list', date='all', level=level_filter or None, macro=selected_scope.macro or None, city=selected_scope.city or None) }}">全部日期</a>
+    </div>
+    <div class="scope-row">
+      <span class="scope-label">等级</span>
+      <a class="scope-btn {{ 'active' if not level_filter else '' }}"
+         href="{{ url_for('risk_list', date=date_filter, macro=selected_scope.macro or None, city=selected_scope.city or None) }}">
+        全部风险 <span>{{ level_counts.values()|sum }}</span>
+      </a>
+      {% for level in level_order %}
+      <a class="scope-btn {{ 'active' if level_filter == level else '' }}"
+         href="{{ url_for('risk_list', date=date_filter, level=level, macro=selected_scope.macro or None, city=selected_scope.city or None) }}">
+        {{ level|risk_label }} <span>{{ level_counts.get(level, 0) }}</span>
+      </a>
+      {% endfor %}
+    </div>
+    <div class="scope-row">
+      <span class="scope-label">大区</span>
+      {% for option in scope_options.macros %}
+      <a class="scope-btn {{ 'active' if selected_scope.macro == option.value else '' }}"
+         href="{{ url_for('risk_list', date=date_filter, level=level_filter or None) if not option.value else url_for('risk_list', date=date_filter, level=level_filter or None, macro=option.value) }}">
+        {{ option.label }} <span>{{ option.count }}</span>
+      </a>
+      {% endfor %}
+    </div>
+    {% if selected_scope.macro %}
+    <div class="scope-row">
+      <span class="scope-label">城市</span>
+      {% for option in scope_options.cities %}
+      <a class="scope-btn {{ 'active' if selected_scope.city == option.value else '' }}"
+         href="{{ url_for('risk_list', date=date_filter, level=level_filter or None, macro=selected_scope.macro) if not option.value else url_for('risk_list', date=date_filter, level=level_filter or None, macro=selected_scope.macro, city=option.value) }}">
+        {% if option.province_label and option.province_label != option.label %}{{ option.province_label }} · {% endif %}{{ option.label }} <span>{{ option.count }}</span>
+      </a>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </div>
+</section>
+
+<section class="stats-grid">
+  <div class="stat-card"><span>风险记录</span><strong>{{ stats.records }}</strong><small>当前筛选</small></div>
+  <div class="stat-card"><span>涉及门店</span><strong>{{ stats.stores }}</strong><small>家</small></div>
+  <div class="stat-card"><span>已有 AI 建议</span><strong>{{ stats.ai_ready }}</strong><small>条记录</small></div>
+  <div class="stat-card"><span>未闭环</span><strong>{{ stats.open }}</strong><small>未处理 / 处理中</small></div>
+</section>
+
+{% for group in item_groups %}
+<section class="panel scope-group">
+  <div class="scope-group-head">
+    <div>
+      <h2>{{ group.city_label }}</h2>
+      <span class="muted">{{ group.macro_label }} / {{ group.province_label }} · {{ group.rows|length }} 条风险记录</span>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>日期</th><th>门店 / 区域</th><th>等级</th><th>分数</th><th>AI 建议</th><th>处理情况</th><th>操作</th></tr></thead>
+      <tbody>
+      {% for item in group.rows %}
+        <tr>
+          <td>{{ item.score_date }}</td>
+          <td><strong><a href="{{ url_for('risk_detail', risk_id=item.id, date=date_filter, level=level_filter or None, macro=selected_scope.macro or None, city=selected_scope.city or None) }}">{{ item.store_name }}</a></strong><br><small class="muted">{{ item.store_code }} · {{ item.region }}{% if item.complaint_count %} · 投诉 {{ item.complaint_count }} 条{% endif %}</small></td>
+          <td><span class="badge badge-{{ item.level }}">{{ item.level|risk_label }}</span></td>
+          <td><strong>{{ item.score }}</strong></td>
+          <td>
+            {% if item.has_ai %}
+              <span class="badge badge-normal">已生成</span><br>
+              <small class="muted">{{ '规则分析' if item.ai_source == 'fallback' else 'AI 分析' }} · {{ item.ai_updated_at|dt }}</small>
+            {% else %}
+              <span class="muted">未生成</span>
+            {% endif %}
+          </td>
+          <td>
+            {% if item.handling_status in ['resolved', 'verified'] %}
+              <span class="badge badge-normal">{{ handling_labels.get(item.handling_status, item.handling_status) }}</span>
+            {% elif item.handling_status == 'processing' %}
+              <span class="badge badge-medium">{{ handling_labels.get(item.handling_status, item.handling_status) }}</span>
+            {% elif item.handling_status == 'pending' %}
+              <span class="badge badge-high">{{ handling_labels.get(item.handling_status, item.handling_status) }}</span>
+            {% else %}
+              <span class="badge badge-low">{{ handling_labels.get(item.handling_status, item.handling_status) }}</span>
+            {% endif %}
+          </td>
+          <td class="row-actions">
+            <a class="btn btn-small btn-primary"
+               href="{{ url_for('risk_detail', risk_id=item.id, date=date_filter, level=level_filter or None, macro=selected_scope.macro or None, city=selected_scope.city or None) }}">查看详情</a>
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% else %}
+<section class="panel"><p class="empty">当前筛选没有风险记录。请调整等级、日期或区域。</p></section>
+{% endfor %}
+{% endblock %}

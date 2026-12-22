@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% set title = "运行记录" %}
+{% block content %}
+<section class="page-head"><div><h1>推送运行记录</h1><p class="muted">共 {{ total }} 条；包含定时、手动和预览运行。</p></div></section>
+<section class="panel">
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>#</th><th>触发</th><th>状态</th><th>报告日期</th><th>开始</th><th>结束</th><th>结果</th></tr></thead>
+      <tbody>
+      {% for run in runs %}
+        <tr>
+          <td><a href="{{ url_for('run_detail', run_id=run.id) }}">#{{ run.id }}</a></td>
+          <td>{{ run.trigger_type }}</td>
+          <td><span class="badge badge-status-{{ run.status }}">{{ run.status }}</span></td>
+          <td>{{ run.report_date|dt }}</td>
+          <td><small>{{ run.started_at|dt }}</small></td>
+          <td><small>{{ run.finished_at|dt }}</small></td>
+          <td>{{ (run.error or run.message or '')|string|truncate(100) }}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="7" class="empty">暂无运行记录。</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="pagination">
+    {% if page > 1 %}<a class="btn btn-small" href="{{ url_for('run_list', page=page-1) }}">上一页</a>{% endif %}
+    <span>第 {{ page }} / {{ pages }} 页</span>
+    {% if page < pages %}<a class="btn btn-small" href="{{ url_for('run_list', page=page+1) }}">下一页</a>{% endif %}
+  </div>
+</section>
+{% endblock %}
+

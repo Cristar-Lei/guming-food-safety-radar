@@ -1,0 +1,59 @@
+name: guming-food-safety-radar
+
+services:
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-change-me-root}
+      MYSQL_DATABASE: ${DB_NAME:-guming_radar}
+      MYSQL_USER: ${DB_USER:-guming}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-change-me-db}
+      TZ: Asia/Shanghai
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+    ports:
+      - "3307:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./schema.sql:/docker-entrypoint-initdb.d/001_schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u\"$$MYSQL_USER\" -p\"$$MYSQL_PASSWORD\" --silent"]
+      interval: 3s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+
+  app:
+    build:
+      context: .
+    restart: unless-stopped
+    environment:
+      DB_HOST: mysql
+      DB_PORT: "3306"
+      DB_NAME: ${DB_NAME:-guming_radar}
+      DB_USER: ${DB_USER:-guming}
+      DB_PASSWORD: ${DB_PASSWORD:-change-me-db}
+      APP_SECRET_KEY: ${APP_SECRET_KEY:-change-me-app-secret}
+      SIMULATOR_ENABLED: ${SIMULATOR_ENABLED:-1}
+      SIMULATOR_INTERVAL_SECONDS: ${SIMULATOR_INTERVAL_SECONDS:-600}
+      SIMULATOR_RADIUS_DAYS: ${SIMULATOR_RADIUS_DAYS:-5}
+      APP_TIMEZONE: Asia/Shanghai
+      TZ: Asia/Shanghai
+    ports:
+      - "8088:8080"
+    volumes:
+      - ./runtime:/app/runtime
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+volumes:
+  mysql_data:

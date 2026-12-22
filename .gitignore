@@ -1,0 +1,31 @@
+# Local environment and secrets
+.env
+.env.*
+!.env.example
+.secrets/
+
+# Runtime output
+runtime/memory/*
+!runtime/memory/.gitkeep
+runtime/tasks/*
+!runtime/tasks/.gitkeep
+logs/
+*.log
+
+# Python and test artifacts
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Local assistant configuration
+.codex/
+.codex-home/
+
+# Editors and operating systems
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}奶茶门店食安风险雷达{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="{{ url_for('dashboard') }}" aria-label="返回仪表盘">
+      <span class="brand-mark">茶</span>
+      <span>
+        <strong>奶茶门店食安风险雷达</strong>
+        <small>门店食安风险监测</small>
+      </span>
+    </a>
+    <nav class="nav">
+      <a class="{{ 'active' if request.path == '/' else '' }}" href="{{ url_for('dashboard') }}">仪表盘</a>
+      <a class="{{ 'active' if request.path.startswith('/admin/risks') else '' }}" href="{{ url_for('risk_list') }}">风险面板</a>
+      <a class="{{ 'active' if request.path.startswith('/admin/stores') else '' }}" href="{{ url_for('store_list') }}">门店</a>
+      <a class="{{ 'active' if request.path.startswith('/admin/areas') else '' }}" href="{{ url_for('area_view') }}">区域视图</a>
+      <a class="{{ 'active' if request.path.startswith('/admin/recipients') else '' }}" href="{{ url_for('recipient_list') }}">区域负责人</a>
+      <a class="{{ 'active' if request.path.startswith('/admin/data') else '' }}" href="{{ url_for('data_browser') }}">MySQL 数据</a>
+      <a class="{{ 'active' if request.path.startswith('/admin/runs') else '' }}" href="{{ url_for('run_list') }}">运行记录</a>
+      <a class="{{ 'active' if request.path.startswith('/admin/settings') else '' }}" href="{{ url_for('app_settings') }}">设置</a>
+    </nav>
+  </header>
+
+  <main class="container">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="flashes">
+          {% for category, message in messages %}
+            <div class="flash flash-{{ category }}">{{ message }}</div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="footer">
+    <span>异常识别 → AI 分析 → 处置建议 → 飞书推送，全流程留痕。</span>
+    <span>每日按城市推送全部门店风险日报；异常门店实时告警。调度器每 5 秒读取一次 MySQL。</span>
+  </footer>
+</body>
+</html>

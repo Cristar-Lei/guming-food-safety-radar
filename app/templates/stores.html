@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% set title = "门店" %}
+{% block content %}
+<section class="page-head">
+  <div><h1>门店管理</h1><p class="muted">按大区和城市查看门店；维护四级区域标签、区域经理和店长信息。</p></div>
+  <div class="actions"><a class="btn btn-primary" href="{{ url_for('store_new', macro=selected_scope.macro or None, city=selected_scope.city or None) }}">新增门店</a></div>
+</section>
+<section class="panel">
+  <div class="scope-nav">
+    <div class="scope-row">
+      <span class="scope-label">大区</span>
+      {% for option in scope_options.macros %}
+      <a class="scope-btn {{ 'active' if selected_scope.macro == option.value else '' }}"
+         href="{{ url_for('store_list') if not option.value else url_for('store_list', macro=option.value) }}">
+        {{ option.label }} <span>{{ option.count }}</span>
+      </a>
+      {% endfor %}
+    </div>
+    {% if selected_scope.macro %}
+    <div class="scope-row">
+      <span class="scope-label">城市</span>
+      {% for option in scope_options.cities %}
+      <a class="scope-btn {{ 'active' if selected_scope.city == option.value else '' }}"
+         href="{{ url_for('store_list', macro=selected_scope.macro) if not option.value else url_for('store_list', macro=selected_scope.macro, city=option.value) }}">
+        {{ option.label }} <span>{{ option.count }}</span>
+      </a>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </div>
+  <div class="hint">共 {{ total_stores }} 家门店，当前筛选显示 {{ stores|length }} 家。</div>
+</section>
+
+{% for group in store_groups %}
+<section class="panel scope-group">
+  <div class="scope-group-head">
+    <div>
+      <h2>{{ group.city_label }}</h2>
+      <span class="muted">{{ group.macro_label }} / {{ group.province_label }} · {{ group.rows|length }} 家门店</span>
+    </div>
+    <a class="btn btn-small" href="{{ url_for('store_new', macro=group.macro, province=group.province, city=group.city) }}">本城市新增门店</a>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>ID</th><th>编码</th><th>门店</th><th>区域标签</th><th>区域经理</th><th>店长</th><th>状态</th><th>操作</th></tr></thead>
+      <tbody>
+      {% for store in group.rows %}
+        <tr>
+          <td>{{ store.id }}</td>
+          <td><code>{{ store.store_code }}</code></td>
+          <td><strong>{{ store.name }}</strong><br><small class="muted">{{ store.city }} · {{ store.address }}</small></td>
+          <td><code>{{ store.region }}</code></td>
+          <td>{{ store.manager_name }}<br><small class="muted">{{ store.manager_open_id }}</small></td>
+          <td>{{ store.supervisor_name }}<br><small class="muted">{{ store.supervisor_open_id }}</small></td>
+          <td>{{ '启用' if store.status == 'active' else '停用' }}</td>
+          <td class="row-actions">
+            <a class="btn btn-small" href="{{ url_for('store_edit', store_id=store.id) }}">编辑</a>
+            <a class="btn btn-small" href="{{ url_for('data_browser', table='iot_readings', store_id=store.id) }}">数据</a>
+            <form method="post" action="{{ url_for('store_delete', store_id=store.id) }}" onsubmit="return confirm('删除门店会级联删除其 IoT、批次、点检、售后和风险数据，确定继续？')">
+              <button class="btn btn-small btn-danger" type="submit">删除</button>
+            </form>
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% else %}
+<section class="panel"><p class="empty">当前筛选下暂无门店。</p></section>
+{% endfor %}
+{% endblock %}

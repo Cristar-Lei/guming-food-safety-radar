@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+{% set title = "区域负责人" %}
+{% block content %}
+<section class="page-head">
+  <div>
+    <h1>区域负责人</h1>
+    <p class="muted">日报按城市生成卡片，并 @ 该城市所有已绑定的区域经理。可按大区和城市筛选负责人，再逐个绑定成员 Open ID。</p>
+  </div>
+  <div class="actions">
+    <a class="btn" href="{{ url_for('dashboard') }}">返回仪表盘</a>
+    <form method="post" action="{{ url_for('recipient_sync_members') }}"><button class="btn" type="submit">从群成员同步 Open ID</button></form>
+    <a class="btn btn-primary" href="{{ url_for('recipient_new', macro=selected_scope.macro or None, city=selected_scope.city or None) }}">新增区域</a>
+  </div>
+</section>
+<div class="alert alert-info">
+  日报会按城市聚合门店，并 @ 该城市所有区域负责人。区级前缀例如 <code>华东-浙江-杭州-拱墅</code>，城市级前缀例如 <code>华东-浙江-杭州</code>。
+  <br>推荐流程：确认设置页已填写 <code>chat_id</code>，点击“从群成员同步”，再按大区/城市筛选并给各区域选择成员。
+</div>
+{% if not chat_id %}
+<div class="alert alert-warn">尚未配置飞书群 <code>chat_id</code>，无法读取群成员。请先到设置页选择或填写目标群。</div>
+{% elif missing_open_ids %}
+<div class="alert alert-warn">还有 {{ missing_open_ids }} 个区域没有 Open ID，这些区域的卡片不会真实 @ 到人。请先同步群成员，再手动绑定。</div>
+{% endif %}
+<section class="panel">
+  <div class="scope-nav">
+    <div class="scope-row">
+      <span class="scope-label">大区</span>
+      {% for option in scope_options.macros %}
+      <a class="scope-btn {{ 'active' if selected_scope.macro == option.value else '' }}"
+         href="{{ url_for('recipient_list') if not option.value else url_for('recipient_list', macro=option.value) }}">
+        {{ option.label }} <span>{{ option.count }}</span>
+      </a>
+      {% endfor %}
+    </div>
+    {% if selected_scope.macro %}
+    <div class="scope-row">
+      <span class="scope-label">城市</span>
+      {% for option in scope_options.cities %}
+      <a class="scope-btn {{ 'active' if selected_scope.city == option.value else '' }}"
+         href="{{ url_for('recipient_list', macro=selected_scope.macro) if not option.value else url_for('recipient_list', macro=selected_scope.macro, city=option.value) }}">
+        {{ option.label }} <span>{{ option.count }}</span>
+      </a>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </div>
+</section>
+
+{% for group in recipient_groups %}
+<section class="panel scope-group">
+  <div class="scope-group-head">
+    <div>
+      <h2>{{ group.city_label }}</h2>
+      <span class="muted">{{ group.macro_label }} / {{ group.province_label }} · {{ group.rows|length }} 个区域负责人 · 已绑定 {{ group.bound_count }} · 未绑定 {{ group.missing_count }}</span>
+    </div>
+    <a class="btn btn-small" href="{{ url_for('recipient_new', macro=group.macro, province=group.province, city=group.city) }}">新增本城市负责人</a>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>ID</th><th>匹配字段</th><th>前缀</th><th>群昵称 / 区域经理</th><th>飞书 Open ID</th><th>@ 状态</th><th>状态</th><th>操作</th></tr></thead>
+      <tbody>
+      {% for recipient in group.rows %}
+        <tr>
+          <td>{{ recipient.id }}</td>
+          <td>{{ match_fields.get(recipient.match_field, recipient.match_field) }}</td>
+          <td><code>{{ recipient.prefix }}</code></td>
+          <td><strong>{{ recipient.display_name }}</strong></td>
+          <td>{% if recipient.open_id %}<code>{{ recipient.open_id }}</code>{% else %}<span class="muted">未绑定</span>{% endif %}</td>
+          <td>{{ '可真实 @' if recipient.open_id else '无法 @' }}</td>
+          <td>{{ '启用' if recipient.enabled else '停用' }}</td>
+          <td class="row-actions">
+            <a class="btn btn-small" href="{{ url_for('recipient_edit', recipient_id=recipient.id) }}">编辑</a>
+            <form method="post" action="{{ url_for('recipient_toggle', recipient_id=recipient.id) }}"><button class="btn btn-small" type="submit">{{ '停用' if recipient.enabled else '启用' }}</button></form>
+            <form method="post" action="{{ url_for('recipient_delete', recipient_id=recipient.id) }}" onsubmit="return confirm('删除该区域负责人？')"><button class="btn btn-small btn-danger" type="submit">删除</button></form>
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% else %}
+<section class="panel"><p class="empty">当前筛选下暂无区域负责人。</p></section>
+{% endfor %}
+
+<section class="panel">
+  <div class="panel-head">
+    <h2>飞书群成员目录</h2>
+    <span class="muted">已缓存 {{ group_members|length }} 人 · 群 {{ chat_id or '未配置' }}</span>
+  </div>
+  <p class="muted">Open ID 是应用维度 ID，飞书客户端不会展示。这里展示接口实际返回的成员名称和 Open ID；自动匹配失败时，直接选择成员手动绑定即可。</p>
+  {% if group_members %}
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>群成员</th><th>Open ID</th><th>user_id</th><th>ID 类型</th><th>最近同步</th><th>绑定到区域</th></tr></thead>
+      <tbody>
+      {% for member in group_members %}
+        <tr>
+          <td><strong>{{ member.name or '未返回名称' }}</strong><br><small class="muted">{{ member.member_id }}</small></td>
+          <td>{% if member.open_id %}<code>{{ member.open_id }}</code>{% else %}<span class="muted">未返回 Open ID</span>{% endif %}</td>
+          <td>{{ member.user_id or '-' }}</td>
+          <td>{{ member.id_type }}</td>
+          <td><small>{{ member.synced_at|dt }}</small></td>
+          <td>
+            {% if member.open_id and all_recipients %}
+            <form class="inline-bind" method="post" action="{{ url_for('recipient_bind_member') }}">
+              <input type="hidden" name="member_row_id" value="{{ member.id }}">
+              <select name="recipient_id" required>
+                <option value="">选择区域</option>
+                {% for recipient in all_recipients %}
+                <option value="{{ recipient.id }}">{{ recipient.display_name }} · {{ recipient.prefix }}</option>
+                {% endfor %}
+              </select>
+              <button class="btn btn-small" type="submit">绑定</button>
+            </form>
+            {% else %}
+            <span class="muted">无法绑定：缺少 Open ID 或区域记录</span>
+            {% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="empty">还没有群成员缓存。点击右上角“从群成员同步 Open ID”读取成员。</p>
+  {% endif %}
+  <div class="hint">
+    若同步失败，请确认应用已开通 <code>im:chat:readonly</code> 或 <code>im:chat.members:read</code>，重新发布应用版本，并确保机器人仍在目标群内。返回 Open ID 不需要额外开通通讯录权限。
+  </div>
+</section>
+{% endblock %}

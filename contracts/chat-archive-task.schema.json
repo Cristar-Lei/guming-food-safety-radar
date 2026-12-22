@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Guming Chat Archive Task",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "kind",
+    "window_start",
+    "window_end",
+    "total_messages",
+    "included_messages",
+    "truncated",
+    "counts",
+    "messages",
+    "template",
+    "knowledge"
+  ],
+  "properties": {
+    "schema_version": {"const": "guming.chat-archive-task/v1"},
+    "kind": {"const": "chat_archive"},
+    "window_start": {"type": "string"},
+    "window_end": {"type": "string"},
+    "total_messages": {"type": "integer", "minimum": 0},
+    "included_messages": {"type": "integer", "minimum": 0},
+    "truncated": {"type": "boolean"},
+    "counts": {"type": "object"},
+    "messages": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["message_id", "sent_at", "sender_name", "msg_type", "category", "text"],
+        "properties": {
+          "message_id": {"type": "string"},
+          "sent_at": {"type": "string"},
+          "sender_name": {"type": "string"},
+          "msg_type": {"type": "string"},
+          "category": {"type": "string"},
+          "text": {"type": "string"}
+        }
+      }
+    },
+    "template": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["provided", "name", "markdown", "truncated"],
+      "properties": {
+        "provided": {"type": "boolean"},
+        "name": {"type": "string"},
+        "markdown": {"type": "string"},
+        "truncated": {"type": "boolean"}
+      }
+    },
+    "knowledge": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["router", "files"],
+      "properties": {
+        "router": {"type": "string"},
+        "files": {"type": "array", "items": {"type": "string"}}
+      }
+    }
+  }
+}

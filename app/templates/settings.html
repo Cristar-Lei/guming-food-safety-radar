@@ -1,0 +1,343 @@
+{% extends "base.html" %}
+{% set title = "设置" %}
+{% set ai_status = agent_status|default({}) %}
+{% set archive_status = archive_status|default({}) %}
+{% set archive_template = archive_template|default({}) %}
+{% set daily_schedule = daily_schedule|default(none) %}
+{% set daily_schedule_count = daily_schedule_count|default(0) %}
+{% block content %}
+<section class="page-head">
+  <div>
+    <h1>设置</h1>
+    <p class="muted">推送计划、飞书通道和后台运行参数统一在本页维护；保存后调度器在几秒内读取新配置。</p>
+  </div>
+  <div class="actions">
+    <a class="btn" href="{{ url_for('dashboard') }}">返回仪表盘</a>
+  </div>
+</section>
+
+{% if feishu_status.error %}
+<div class="alert alert-warn">{{ feishu_status.error }}</div>
+{% endif %}
+
+<form class="settings-form" method="post" enctype="multipart/form-data">
+  <section class="panel" id="daily-push">
+    <div class="panel-head">
+      <h2>每日推送</h2>
+      <span class="muted">每天按设定时间复盘昨天，并按城市推送门店日报</span>
+    </div>
+    <div class="form-grid">
+      <label>每日日报推送
+        <select name="daily_push_enabled">
+          <option value="1" {{ 'selected' if not daily_schedule or daily_schedule.get('enabled') else '' }}>启用</option>
+          <option value="0" {{ 'selected' if daily_schedule and not daily_schedule.get('enabled') else '' }}>停用</option>
+        </select>
+      </label>
+      <label>推送时间
+        <input type="time" name="daily_push_time" value="{{ daily_schedule.get('time_of_day')|time_text if daily_schedule else '09:00' }}">
+      </label>
+      <div class="span-2 hint">到点后若服务重启或延迟，启动后会补发当天日报，每天最多推送一次。</div>
+      <div class="settings-meta">
+        <span>最近运行</span>
+        <strong>{{ daily_schedule.get('last_run_at')|dt if daily_schedule else '尚未执行' }}</strong>
+      </div>
+      {% if daily_schedule_count > 1 %}
+      <div class="span-2 alert alert-warn">检测到 {{ daily_schedule_count }} 个旧推送时间。保存本页后会合并为当前这一条每日推送计划。</div>
+      {% endif %}
+      <div class="span-2 hint">日报固定复盘昨天，按城市拆分卡片，并 @ 该城市下已绑定的区域经理。需要马上发送时，可在页面底部“运行状态”中点击“立即推送昨日日报”。</div>
+      <div class="span-2 panel-actions">
+        <button class="btn btn-primary" type="submit">保存设置</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2>飞书推送</h2>
+      <span class="muted">应用机器人和群 Webhook 二选一，应用机器人优先</span>
+    </div>
+    <div class="form-grid">
+      <label class="span-2">发送方式
+        <select name="feishu_send_mode">
+          <option value="auto" {{ 'selected' if (values.get('feishu_send_mode') or 'auto') == 'auto' else '' }}>自动（应用机器人优先）</option>
+          <option value="app" {{ 'selected' if values.get('feishu_send_mode') == 'app' else '' }}>飞书应用机器人</option>
+          <option value="webhook" {{ 'selected' if values.get('feishu_send_mode') == 'webhook' else '' }}>群自定义机器人 Webhook</option>
+        </select>
+        <small class="muted">自动模式下，App ID、App Secret、chat_id 齐全时优先使用应用机器人，否则使用 Webhook。</small>
+      </label>
+
+      <div class="span-2 section-title">
+        <h3>企业自建应用机器人</h3>
+        <p class="muted">在飞书开发者后台创建应用并启用机器人能力；需要 <code>im:message:send_as_bot</code> 权限，并把应用机器人加入目标群。</p>
+      </div>
+      <label>App ID
+        <input name="feishu_app_id" value="{{ values.get('feishu_app_id', '') }}" placeholder="cli_xxx" autocomplete="off">
+      </label>
+      <label>App Secret
+        <input name="feishu_app_secret" type="password" autocomplete="new-password" placeholder="{{ '已配置（已隐藏）' if feishu_status.app_secret_configured else '凭证与基础信息中的 App Secret' }}">
+        <small class="muted">留空保持现状；输入 <code>__CLEAR__</code> 清空。</small>
+      </label>
+      <label class="span-2">目标群 chat_id
+        <input name="feishu_chat_id" value="{{ values.get('feishu_chat_id', '') }}" placeholder="oc_xxx" autocomplete="off">
+        <small class="muted">应用机器人必须在目标群中。可先保存凭证，再到右侧“连接状态”获取机器人所在群。</small>
+      </label>
+
+      <div class="span-2 section-title">
+        <h3>群自定义机器人 Webhook（兼容）</h3>
+        <p class="muted">不使用开发者后台应用机器人时，可以继续使用群自定义机器人 Webhook。</p>
+      </div>
+      <label class="span-2">Webhook 地址
+        <input name="feishu_webhook_url" type="password" autocomplete="new-password" placeholder="{{ '已配置（已隐藏）' if feishu_status.webhook_configured else 'https://open.feishu.cn/open-apis/bot/v2/hook/...' }}">
+        <small class="muted">留空保持现状；输入 <code>__CLEAR__</code> 清空。当前来源：{{ feishu_status.webhook_source }}。</small>
+      </label>
+
+      <div class="span-2 section-title">
+        <h3>报告与提醒</h3>
+      </div>
+      <label class="span-2">默认 @ 用户 Open ID（可选，通常留空）
+        <input name="feishu_at_open_id" value="{{ values.get('feishu_at_open_id', '') }}" placeholder="ou_xxx；可留空">
+        <small class="muted">正常请到“区域负责人”页同步群成员并选择区域经理。只有区域负责人未绑定 Open ID 时，才会把这里作为兜底。</small>
+      </label>
+      <label>卡片最多展示门店数
+        <input type="number" min="1" max="20" name="report_top_n" value="{{ values.get('report_top_n','5') }}">
+      </label>
+      <div class="span-2 panel-actions">
+        <button class="btn btn-primary" type="submit">保存设置</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2>实时异常告警</h2>
+      <span class="muted">按扫描间隔检查当天异常，仅推送最低触发等级及以上</span>
+    </div>
+    <div class="form-grid">
+      <label>实时告警
+        <select name="realtime_enabled">
+          <option value="1" {{ 'selected' if values.get('realtime_enabled','1') == '1' else '' }}>启用</option>
+          <option value="0" {{ 'selected' if values.get('realtime_enabled','1') == '0' else '' }}>停用</option>
+        </select>
+      </label>
+      <label>最低触发等级
+        <select name="realtime_min_level">
+          <option value="low" {{ 'selected' if values.get('realtime_min_level','low') == 'low' else '' }}>低风险及以上（默认，含低风险）</option>
+          <option value="medium" {{ 'selected' if values.get('realtime_min_level','low') == 'medium' else '' }}>中风险及以上</option>
+          <option value="high" {{ 'selected' if values.get('realtime_min_level','low') == 'high' else '' }}>高风险及以上</option>
+          <option value="severe" {{ 'selected' if values.get('realtime_min_level','low') == 'severe' else '' }}>仅严重风险</option>
+        </select>
+      </label>
+      <label>非静默扫描间隔
+        <div class="inline-fields">
+          <input type="number" min="1" max="1440" name="realtime_interval_value" value="{{ values.get('realtime_interval_value','1') }}">
+          <select name="realtime_interval_unit">
+            <option value="minutes" {{ 'selected' if values.get('realtime_interval_unit','minutes') == 'minutes' else '' }}>分钟</option>
+            <option value="hours" {{ 'selected' if values.get('realtime_interval_unit') == 'hours' else '' }}>小时</option>
+          </select>
+        </div>
+        <small class="muted">非静默时段按此间隔扫描；最短 1 分钟，最长 24 小时。</small>
+      </label>
+      <label>静默扫描间隔
+        <div class="inline-fields">
+          <input type="number" min="1" max="1440" name="realtime_quiet_interval_value" value="{{ values.get('realtime_quiet_interval_value','1') }}">
+          <select name="realtime_quiet_interval_unit">
+            <option value="minutes" {{ 'selected' if values.get('realtime_quiet_interval_unit','minutes') == 'minutes' else '' }}>分钟</option>
+            <option value="hours" {{ 'selected' if values.get('realtime_quiet_interval_unit') == 'hours' else '' }}>小时</option>
+          </select>
+        </div>
+        <small class="muted">静默时段按此间隔扫描并暂存异常；结束后如有待推送记录，按两个间隔中较短的一个尽快汇总推送。</small>
+      </label>
+      <label>静默时段
+        <select name="realtime_quiet_enabled">
+          <option value="0" {{ 'selected' if values.get('realtime_quiet_enabled','0') != '1' else '' }}>停用</option>
+          <option value="1" {{ 'selected' if values.get('realtime_quiet_enabled','0') == '1' else '' }}>启用</option>
+        </select>
+        <small class="muted">静默期内继续扫描并记录异常，不即时推送；结束后按区统一推送。</small>
+      </label>
+      <label>静默开始
+        <input type="time" name="realtime_quiet_start" value="{{ values.get('realtime_quiet_start','22:00')|time_text }}">
+      </label>
+      <label>静默结束
+        <input type="time" name="realtime_quiet_end" value="{{ values.get('realtime_quiet_end','08:00')|time_text }}">
+        <small class="muted">支持跨午夜，例如 22:00 到次日 08:00。</small>
+      </label>
+      <div class="span-2 hint">每轮只推送该等级及以上的异常门店。非静默时段使用非静默扫描间隔，静默时段使用静默扫描间隔；同一异常会在后续扫描周期重新推送，单轮失败最多重试 3 次。</div>
+      <div class="span-2 hint">启用静默时段后，静默期内的异常先暂存；静默结束后按区汇总为“静默时段异常汇总”卡片，并 @ 该区区域经理。</div>
+      <div class="span-2 panel-actions">
+        <button class="btn btn-primary" type="submit">保存设置</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2>聊天归档与云文档</h2>
+      <span class="muted">AI 先总结群聊，再写入飞书云文档；原始消息写入多维表格</span>
+    </div>
+    <div class="form-grid">
+      <label>每日归档
+        <select name="chat_archive_enabled">
+          <option value="1" {{ 'selected' if values.get('chat_archive_enabled','1') == '1' else '' }}>启用</option>
+          <option value="0" {{ 'selected' if values.get('chat_archive_enabled','1') == '0' else '' }}>停用</option>
+        </select>
+      </label>
+      <label>执行时间
+        <input type="time" name="chat_archive_time" value="{{ values.get('chat_archive_time','23:30')|time_text }}">
+        <small class="muted">每天执行一次；归档范围为上次成功归档之后到本次执行时间。</small>
+      </label>
+      <label class="span-2">归档到指定飞书文件夹（可选）
+        <input name="chat_archive_folder_token" value="{{ values.get('chat_archive_folder_token','') }}" placeholder="粘贴 https://xxx.feishu.cn/drive/folder/fldcnxxx 或直接填写 fldcnxxx">
+        <small class="muted">留空则存入应用云空间根目录；每日文档命名为“2026-12-6 奶茶雷达归档”。文档只写 AI 归纳后的总结，逐条原文保存在多维表格。</small>
+      </label>
+      <label>多维表格名称
+        <input name="chat_archive_bitable_name" value="{{ values.get('chat_archive_bitable_name','奶茶门店聊天归档') }}" placeholder="奶茶门店聊天归档">
+      </label>
+      <label class="span-2">归档 Markdown 示例（可选）
+        <input type="file" name="chat_archive_template_file" accept=".md,text/markdown">
+        <small class="muted">上传 UTF-8 编码的 .md 文件，最大 48 KB 且不超过 16,000 字。AI 会参考示例的章节顺序、标题层级、列表写法和语气生成归档正文；示例中的门店、数字和结论不会照抄。</small>
+      </label>
+      {% if archive_template.get('configured') %}
+      <div class="span-2 settings-meta">
+        <span>当前示例</span>
+        <strong>{{ archive_template.get('name', '') }}</strong>
+        <span>{{ archive_template.get('chars', 0) }} 字{% if archive_template.get('uploaded_at') %} · 上传于 {{ archive_template.get('uploaded_at')|dt }}{% endif %}</span>
+      </div>
+      <details class="span-2">
+        <summary>查看示例内容预览</summary>
+        <pre>{{ archive_template.get('preview', '') }}</pre>
+      </details>
+      <label class="span-2">
+        <span><input type="checkbox" name="chat_archive_template_clear" value="1"> 删除当前归档示例</span>
+      </label>
+      {% endif %}
+      <div class="span-2 hint">
+        归档流程：读取群消息 → AI 总结 → 写入云文档 → 逐条原文写入多维表格 → 将两份内容的所有权转给群管理员。<br>所有权规则：优先转给首位用户管理员；群内没有用户管理员时转给群主，其他管理员保留完全访问权限。AI 暂不可用时自动使用规则归纳，不阻塞归档。<br>
+        群消息历史：<code>im:message:readonly</code>（或 <code>im:message</code> / <code>im:message.history:readonly</code>），且必须同时开通 <code>im:message.group_msg</code>；<br>群信息与管理员：<code>im:chat:readonly</code> 或 <code>im:chat:read</code>；群成员读取：<code>im:chat.members:read</code>；<br>
+        云文档：<code>docx:document</code>；多维表格：<code>bitable:app</code>，或 <code>base:app:create</code>、<code>base:table:create</code>、<code>base:record:create</code>；<br>所有权转移：<code>docs:permission.member:transfer</code>，或具备同等能力的 <code>drive:drive</code>。<br>
+        权限名称以飞书应用权限页实际展示为准；使用云文档目录时还需该目录的访问权限。
+      </div>
+      <div class="span-2 panel-actions">
+        <button class="btn btn-primary" type="submit">保存设置</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2>AI 分析服务</h2>
+      <span class="muted">日报和实时告警共用系统模型配置</span>
+    </div>
+    <div class="form-grid">
+      <label>Agent 分析
+        <select name="agent_enabled">
+          <option value="1" {{ 'selected' if values.get('agent_enabled','1') == '1' else '' }}>启用</option>
+          <option value="0" {{ 'selected' if values.get('agent_enabled','1') == '0' else '' }}>停用（仅用规则建议）</option>
+        </select>
+      </label>
+      <label>Agent 超时（秒）
+        <input type="number" min="30" max="900" name="agent_timeout_seconds" value="{{ values.get('agent_timeout_seconds','180') }}">
+      </label>
+      <div class="span-2 hint">模型、Provider 和推理强度统一继承系统模型配置，应用不会覆盖模型参数。分析服务、工作区和记忆目录由运行环境统一管理。调用失败时自动回退规则结果，不阻塞推送。</div>
+      <div class="span-2 hint">日报按城市拆卡，城市内所有区域经理的 @ 绑定在 <a href="{{ url_for('recipient_list') }}">区域负责人</a> 页面配置；可按大区和城市筛选，从群成员目录选择即可。</div>
+      <div class="span-2 panel-actions">
+        <button class="btn btn-primary" type="submit">保存设置</button>
+      </div>
+    </div>
+  </section>
+
+</form>
+
+<div class="two-col">
+  <section class="panel">
+    <div class="panel-head"><h2>连接状态</h2></div>
+    <p>当前发送目标：<strong>{{ feishu_status.label }}</strong></p>
+    <p>发送方式：<strong>{{ feishu_status.mode_label }}</strong></p>
+    {% if feishu_status.error %}<p class="error-box">{{ feishu_status.error }}</p>{% endif %}
+    <p>应用机器人：<strong>{{ '已配置' if feishu_status.app_configured else '未配置' }}</strong>
+      {% if feishu_status.app_missing %}<small class="muted">缺少 {{ feishu_status.app_missing|join('、') }}</small>{% endif %}
+    </p>
+    <p>Webhook：<strong>{{ '已配置' if feishu_status.webhook_configured else '未配置' }}</strong></p>
+    <p class="muted">配置来源：{{ feishu_status.source }}。数据库设置优先于环境变量。</p>
+    <div class="form-actions">
+      <form method="post" action="{{ url_for('settings_test') }}"><button class="btn" type="submit">发送测试消息</button></form>
+      <form method="post" action="{{ url_for('settings_feishu_chats') }}"><button class="btn" type="submit">获取机器人所在群</button></form>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head"><h2>运行状态</h2></div>
+    <h3>每日推送</h3>
+    <p>状态：<strong>{{ '已启用' if not daily_schedule or daily_schedule.get('enabled') else '已停用' }}</strong>
+      · 每天 <strong>{{ daily_schedule.get('time_of_day')|time_text if daily_schedule else '09:00' }}</strong>
+      · 最近运行 {{ daily_schedule.get('last_run_at')|dt if daily_schedule else '尚未执行' }}</p>
+    <form method="post" action="{{ url_for('push_now') }}"><button class="btn" type="submit">立即推送昨日日报</button></form>
+
+    <h3 id="chat-archive">聊天归档</h3>
+    {% set latest_archive = archive_status.get('latest') %}
+    <p>状态：<strong>{{ '已启用' if archive_status.get('enabled') else '已停用' }}</strong>
+      · 每日 <strong>{{ archive_status.get('time','23:30')|time_text }}</strong>
+      · 配置：<strong>{{ '完整' if archive_status.get('configured') else '未完整' }}</strong>
+      · 文档示例：<strong>{{ archive_template.get('name') or '未上传（默认结构）' }}</strong></p>
+    <p class="muted">机器人只能读取加入目标群后、应用权限允许访问的消息。</p>
+    {% if latest_archive %}
+    <p>最近任务：#{{ latest_archive.get('id') }} · {{ latest_archive.get('status') }} · 尝试 {{ latest_archive.get('attempts', 1) }} 次 · {{ latest_archive.get('message_count', 0) }} 条消息 · {{ latest_archive.get('finished_at')|dt }}</p>
+    {% if latest_archive.get('error') %}<p class="error-box">{{ latest_archive.get('error') }}</p>{% endif %}
+    {% if latest_archive.get('doc_url') %}<p><a href="{{ latest_archive.get('doc_url') }}" target="_blank" rel="noopener">打开最新归档文档</a></p>{% endif %}
+    {% if latest_archive.get('bitable_url') %}<p><a href="{{ latest_archive.get('bitable_url') }}" target="_blank" rel="noopener">打开多维表格记录</a></p>{% endif %}
+    {% else %}
+    <p class="muted">还没有归档记录。</p>
+    {% endif %}
+    <form method="post" action="{{ url_for('chat_archive_run_now') }}"><button class="btn" type="submit">立即归档</button></form>
+
+    <h3>AI 分析服务</h3>
+    <p>状态：<strong>{{ '已启用' if ai_status.get('enabled') else '已停用' }}</strong>
+      · 配置：<strong>{{ '完整' if ai_status.get('configured') else '未完整' }}</strong>
+    </p>
+    <p>模型：<strong>{{ ai_status.get('model') or '系统默认' }}</strong>
+      · Provider：<strong>{{ ai_status.get('model_provider') or '系统默认' }}</strong>
+      · Effort：<strong>{{ ai_status.get('model_reasoning_effort') or '系统默认' }}</strong>
+      · 运行模式：<strong>{{ ai_status.get('sandbox') or '只读' }}</strong></p>
+    <p class="muted">模型来源：{{ ai_status.get('model_source') or '系统默认配置' }}<br>
+      模型配置：{{ '已加载' if ai_status.get('configured') else '使用默认配置' }}<br>
+      分析服务：{{ '正常' if ai_status.get('configured') else '未配置' }}<br>
+      工作区：{{ ai_status.get('workspace') or '未配置' }}<br>
+      记忆目录：{{ ai_status.get('memory_dir') or '未配置' }}<br>
+      来源：{{ ai_status.get('source') or '系统默认' }}</p>
+    {% if ai_status.get('error') %}<p class="error-box">{{ ai_status.get('error') }}</p>{% endif %}
+    <form method="post" action="{{ url_for('settings_agent_test') }}"><button class="btn" type="submit">检查 AI 分析服务</button></form>
+    <p class="muted">检查会验证分析引擎版本，并发送一次最小 JSON 请求；不会发送业务数据。</p>
+
+    <h3>应用机器人准备</h3>
+    <ol class="muted small-list">
+      <li>飞书开发者后台创建企业自建应用，添加“机器人”能力。</li>
+      <li>开通 <code>im:message:send_as_bot</code>、<code>im:chat:readonly</code>。</li>
+      <li>需要自动读取并 @ 群成员时，开通 <code>im:chat.members:read</code>；如果已有 <code>im:chat:readonly</code>，也可直接读取群成员。</li>
+      <li>发布应用，并把应用机器人加入目标飞书群。</li>
+      <li>填写 App ID、App Secret、chat_id，发送方式选择“飞书应用机器人”。</li>
+      <li>到“区域负责人”页点击“从群成员同步 Open ID”，再按成员选择区域。无需手工填写 Open ID。</li>
+      <li>点击“发送测试消息”，确认群内收到后再执行立即推送或定时推送。</li>
+    </ol>
+    <p class="muted">飞书客户端不会显示用户的 Open ID，必须由应用调用群成员接口获取。若同步失败，检查上述权限是否已在开发者后台开通、应用版本是否已发布，以及机器人是否仍在目标群内。群成员接口返回 Open ID 不需要通讯录基础信息权限。</p>
+  </section>
+</div>
+<script>
+(() => {
+  const pairs = [
+    ['realtime_interval_value', 'realtime_interval_unit'],
+    ['realtime_quiet_interval_value', 'realtime_quiet_interval_unit'],
+  ];
+  for (const [valueName, unitName] of pairs) {
+    const value = document.querySelector(`input[name="${valueName}"]`);
+    const unit = document.querySelector(`select[name="${unitName}"]`);
+    if (!value || !unit) continue;
+    const syncMax = () => {
+      const max = unit.value === 'hours' ? '24' : '1440';
+      value.max = max;
+      if (Number(value.value) > Number(max)) value.value = max;
+    };
+    unit.addEventListener('change', syncMax);
+    syncMax();
+  }
+})();
+</script>
+{% endblock %}

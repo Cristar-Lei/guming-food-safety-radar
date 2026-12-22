@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% set title = "推送时间" %}
+{% block content %}
+<section class="page-head">
+  <div><h1>昨日日报推送时间</h1><p class="muted">每个时间点都复盘昨天；保存后调度器在几秒内读取，无需重启。</p></div>
+  <div class="actions">
+    <a class="btn" href="{{ url_for('dashboard') }}">返回仪表盘</a>
+    <a class="btn btn-primary" href="{{ url_for('schedule_new') }}">新增时间</a>
+  </div>
+</section>
+<div class="alert alert-info">调度器每 {{ scheduler_status.interval_seconds }} 秒检查一次 MySQL；时间进入补偿窗口（默认 10 分钟）内也会触发。立即发送请用仪表盘的“立即推送昨日日报”。</div>
+<section class="panel">
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>ID</th><th>名称</th><th>每日时间</th><th>状态</th><th>最近运行</th><th>操作</th></tr></thead>
+      <tbody>
+      {% for schedule in schedules %}
+        <tr>
+          <td>{{ schedule.id }}</td>
+          <td><strong>{{ schedule.name }}</strong></td>
+          <td><span class="time-pill">{{ schedule.time_of_day|time_text }}</span></td>
+          <td>{{ '启用' if schedule.enabled else '停用' }}</td>
+          <td>{{ schedule.last_run_at|dt }}</td>
+          <td class="row-actions">
+            <a class="btn btn-small" href="{{ url_for('schedule_edit', schedule_id=schedule.id) }}">编辑</a>
+            <form method="post" action="{{ url_for('schedule_toggle', schedule_id=schedule.id) }}"><button class="btn btn-small" type="submit">{{ '停用' if schedule.enabled else '启用' }}</button></form>
+            <form method="post" action="{{ url_for('schedule_delete', schedule_id=schedule.id) }}" onsubmit="return confirm('删除该推送时间？')"><button class="btn btn-small btn-danger" type="submit">删除</button></form>
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="6" class="empty">暂无推送时间。</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

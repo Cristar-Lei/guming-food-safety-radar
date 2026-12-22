@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% set title = title %}
+{% block content %}
+<section class="page-head"><div><h1>{{ title }}</h1><p class="muted">时间按 Asia/Shanghai 解释。</p></div></section>
+<form class="panel form-grid" method="post">
+  <label class="span-2">名称<input name="name" required value="{{ schedule.get('name','每日食安风险推送') if schedule else '每日食安风险推送' }}"></label>
+  <label>每日时间<input type="time" name="time_of_day" required value="{{ schedule.time_of_day|time_text if schedule else '09:00' }}"></label>
+  <label class="checkbox-label"><input type="checkbox" name="enabled" value="1" {{ 'checked' if not schedule or schedule.get('enabled') else '' }}> 启用</label>
+  <div class="form-actions span-2">
+    <button class="btn btn-primary" type="submit">保存</button>
+    <a class="btn" href="{{ url_for('schedule_list') }}">取消</a>
+  </div>
+</form>
+<div class="alert alert-info">保存后最多等待一个调度器轮询间隔（默认 5 秒）生效；该时间点推送昨天的门店日报。需要马上发一条请到仪表盘点击“立即推送昨日日报”。</div>
+{% endblock %}

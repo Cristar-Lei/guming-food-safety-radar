@@ -1,0 +1,157 @@
+{% extends "base.html" %}
+{% set title = "仪表盘" %}
+{% block content %}
+<section class="page-head">
+  <div>
+    <h1>今日实时风险雷达</h1>
+    <p class="muted">当前分析 {{ report.report_date }} · 共 {{ report.total_stores }} 家启用门店；每日日报固定复盘昨天。</p>
+  </div>
+  <div class="actions">
+    <form method="post" action="{{ url_for('push_now') }}">
+      <button class="btn btn-primary" type="submit">立即推送昨日日报</button>
+    </form>
+    <a class="btn" href="{{ url_for('area_view') }}">区域视图</a>
+    <form method="post" action="{{ url_for('reseed') }}" onsubmit="return confirm('会删除现有门店数据并重建 50 家门店数据，确定继续？')">
+      <button class="btn btn-danger" type="submit">重建门店数据</button>
+    </form>
+  </div>
+</section>
+
+{% if staleness_days > 0 %}
+<div class="alert alert-warn">当前数据日期比今天早 {{ staleness_days }} 天。可点击“重建门店数据”，让最新风险数据落在当天。</div>
+{% endif %}
+{% if region_issue_count|default(0) > 0 %}
+<div class="alert alert-warn">检测到 {{ region_issue_count }} 家门店的区域标签缺少区/县或与行政区划不匹配。建议点击“重建门店数据”，或到“区域视图”查看具体问题。</div>
+{% endif %}
+{% if feishu_status.error %}
+<div class="alert alert-warn">{{ feishu_status.error }}</div>
+{% elif not feishu_status.configured %}
+<div class="alert alert-warn">尚未配置飞书推送目标。到 <a href="{{ url_for('app_settings') }}">设置</a> 填入应用机器人或自定义机器人 Webhook 后即可真实推送。</div>
+{% endif %}
+
+<section class="stats-grid">
+  <div class="stat-card"><span>门店</span><strong>{{ stats.stores }}</strong><small>在营门店</small></div>
+  {% set sim = simulator_status|default({}) %}
+  <div class="stat-card"><span>IoT 温度读数</span><strong>{{ stats.readings }}</strong><small>{% if sim.get('enabled') %}{{ '实时采集中' if sim.get('window_active') else '非采集时段' }} · 每 {{ sim.get('interval_seconds', 600)|duration }}一批{% else %}数据采集未启用{% endif %} · {{ sim.get('window_start', '') }} 至 {{ sim.get('window_end', '') }} · 最近写入 {{ sim.get('last_tick_at')|dt }}</small></div>
+  <div class="stat-card"><span>库存批次</span><strong>{{ stats.batches }}</strong><small>含临期批次</small></div>
+  <div class="stat-card"><span>售后记录</span><strong>{{ stats.complaints }}</strong><small>已并入风险详情</small></div>
+</section>
+
+<section class="risk-grid">
+  <a class="risk-card risk-severe" href="{{ url_for('risk_list', level='severe') }}"><span>严重风险</span><strong>{{ report.counts.get('severe', 0) }}</strong></a>
+  <a class="risk-card risk-high" href="{{ url_for('risk_list', level='high') }}"><span>高风险</span><strong>{{ report.counts.get('high', 0) }}</strong></a>
+  <a class="risk-card risk-medium" href="{{ url_for('risk_list', level='medium') }}"><span>中风险</span><strong>{{ report.counts.get('medium', 0) }}</strong></a>
+  <a class="risk-card risk-low" href="{{ url_for('risk_list', level='low') }}"><span>低风险</span><strong>{{ report.counts.get('low', 0) }}</strong></a>
+  <div class="risk-card risk-normal"><span>正常</span><strong>{{ report.counts.get('normal', 0) }}</strong></div>
+</section>
+
+{% if dashboard_charts %}
+<section class="chart-grid">
+  {% for chart in dashboard_charts %}
+  <figure class="panel chart-card">
+    <figcaption>
+      <strong>{{ chart.title }}</strong>
+      <span>{{ chart.hint }}</span>
+    </figcaption>
+    <div class="chart-frame">{{ chart.svg|safe }}</div>
+  </figure>
+  {% endfor %}
+</section>
+{% endif %}
+
+<section class="panel">
+  <div class="panel-head">
+    <h2>风险门店 Top {{ report.top_risks|length }}</h2>
+    <span class="muted">按风险分、门店 ID 排序</span>
+  </div>
+  {% if report.top_risks %}
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>门店</th><th>区域</th><th>等级</th><th>分数</th><th>主要证据</th><th>建议</th></tr></thead>
+      <tbody>
+      {% for risk in report.top_risks %}
+        <tr>
+          <td><strong>{{ risk.store_name }}</strong><br><small class="muted">{{ risk.store_code }}</small></td>
+          <td>{{ risk.region }}</td>
+          <td><span class="badge badge-{{ risk.level }}">{{ risk.level|risk_label }}</span></td>
+          <td><strong>{{ risk.score }}</strong></td>
+          <td>
+            {% for finding in risk.findings[:2] %}<div class="finding">{{ finding.detail }}</div>{% endfor %}
+            {% if risk.findings|length > 2 %}<small class="muted">另有 {{ risk.findings|length - 2 }} 条证据</small>{% endif %}
+          </td>
+          <td>
+            {% set suggestions = risk.suggestions[:2] %}
+            {% for suggestion in suggestions %}
+            <div class="finding">{% if suggestions|length > 1 %}<span class="item-index">{{ loop.index }}、</span>{% endif %}{{ suggestion }}</div>
+            {% endfor %}
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="empty">今日未发现低风险及以上门店。</p>
+  {% endif %}
+</section>
+
+<section class="panel">
+  <div class="panel-head">
+    <h2>最近运行</h2>
+    <a class="btn btn-small" href="{{ url_for('run_list') }}">全部</a>
+  </div>
+  {% if runs %}
+  <table>
+    <thead><tr><th>#</th><th>触发</th><th>状态</th><th>时间</th></tr></thead>
+    <tbody>
+    {% for run in runs %}
+      <tr>
+        <td><a href="{{ url_for('run_detail', run_id=run.id) }}">#{{ run.id }}</a></td>
+        <td>{{ run.trigger_type }}</td>
+        <td><span class="badge badge-status-{{ run.status }}">{{ run.status }}</span></td>
+        <td><small>{{ run.started_at|dt }}</small></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<p class="empty">还没有推送运行记录。</p>{% endif %}
+</section>
+
+<section class="panel">
+  <div class="panel-head">
+    <h2>实时异常告警</h2>
+    <span class="muted">
+      {{ '已启用' if realtime_enabled else '未启用' }} · 非静默每 {{ realtime_interval|duration }}扫描
+      {% if quiet_enabled %} · 静默每 {{ (realtime_quiet_interval|default(realtime_interval))|duration }}扫描{% endif %}
+      {% if quiet_enabled %} · 静默 {{ quiet_start|time_text }}-{{ quiet_end|time_text }}{% endif %}
+    </span>
+  </div>
+  {% if quiet_active %}
+  <div class="hint">当前处于静默时段：异常会继续记录，结束后按区统一推送。{% if quiet_pending_count %}已暂存 {{ quiet_pending_count }} 条异常。{% endif %}</div>
+  {% elif quiet_pending_count %}
+  <div class="hint">有 {{ quiet_pending_count }} 条静默时段异常等待统一推送。</div>
+  {% endif %}
+  {% if recent_alerts %}
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>门店</th><th>等级</th><th>状态</th><th>尝试</th><th>最近尝试</th><th>结果</th></tr></thead>
+      <tbody>
+      {% for alert in recent_alerts %}
+        <tr>
+          <td><strong>{{ alert.store_name }}</strong><br><small class="muted">{{ alert.store_code }}</small></td>
+          <td><span class="badge badge-{{ alert.level }}">{{ alert.level|risk_label }}</span></td>
+          <td><span class="badge badge-status-{{ 'success' if alert.status == 'success' else ('failed' if alert.status == 'failed' else 'running') }}">{{ alert.status }}</span></td>
+          <td>{{ alert.attempts }}</td>
+          <td><small>{{ alert.last_attempt_at|dt }}</small></td>
+          <td>{{ (alert.error or alert.message or '-')|string|truncate(100) }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="empty">暂无实时告警记录。区内门店出现异常后，调度器会按设置自动推送给该区区域经理。</p>
+  {% endif %}
+</section>
+
+{% endblock %}

@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% set title = "MySQL 数据" %}
+{% block content %}
+<section class="page-head">
+  <div><h1>MySQL 数据管理</h1><p class="muted">直接查看 {{ table_label }} 的原始记录；门店关联表可按门店过滤。</p></div>
+</section>
+<form class="panel filter-row" method="get">
+  <label>数据表
+    <select name="table" onchange="this.form.submit()">
+      {% for key, label in tables.items() %}<option value="{{ key }}" {{ 'selected' if key == table else '' }}>{{ label }}（{{ key }}）</option>{% endfor %}
+    </select>
+  </label>
+  {% if store_scoped %}
+  <label>门店
+    <select name="store_id">
+      <option value="">全部门店</option>
+      {% for store in stores %}<option value="{{ store.id }}" {{ 'selected' if store_id|string == store.id|string else '' }}>{{ store.store_code }} · {{ store.name }}</option>{% endfor %}
+    </select>
+  </label>
+  <button class="btn" type="submit">筛选</button>
+  {% endif %}
+  <span class="muted">共 {{ total }} 条，当前第 {{ page }} / {{ pages }} 页</span>
+</form>
+<section class="panel">
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead><tr>{% for column in columns %}<th>{{ column }}</th>{% endfor %}{% if table != 'app_settings' %}<th>操作</th>{% endif %}</tr></thead>
+      <tbody>
+      {% for row in rows %}
+        <tr>
+          {% for column in columns %}
+            {% set value = row[column] %}
+            <td>
+              {% if value is none %}<span class="muted">NULL</span>
+              {% elif column in ('reasons','evidence','suggestions','payload_json') %}
+                <details><summary>{{ value|string|truncate(60) }}</summary><pre>{{ value|jsonpretty }}</pre></details>
+              {% else %}{{ value }}{% endif %}
+            </td>
+          {% endfor %}
+          {% if table != 'app_settings' %}
+          <td>
+            <form method="post" action="{{ url_for('data_delete') }}" onsubmit="return confirm('删除该记录？关联外键可能级联删除。')">
+              <input type="hidden" name="table" value="{{ table }}">
+              <input type="hidden" name="id" value="{{ row.id }}">
+              <button class="btn btn-small btn-danger" type="submit">删除</button>
+            </form>
+          </td>
+          {% endif %}
+        </tr>
+      {% else %}
+        <tr><td colspan="{{ columns|length + 1 }}" class="empty">暂无数据。</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="pagination">
+    {% if page > 1 %}<a class="btn btn-small" href="{{ url_for('data_browser', table=table, store_id=store_id, page=page-1) }}">上一页</a>{% endif %}
+    <span>第 {{ page }} / {{ pages }} 页</span>
+    {% if page < pages %}<a class="btn btn-small" href="{{ url_for('data_browser', table=table, store_id=store_id, page=page+1) }}">下一页</a>{% endif %}
+  </div>
+</section>
+{% endblock %}
+

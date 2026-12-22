@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Guming Chat Archive Summary",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "overview",
+    "risk_summary",
+    "complaint_summary",
+    "handling_summary",
+    "daily_summary",
+    "operations_summary",
+    "key_points",
+    "suggestions"
+  ],
+  "properties": {
+    "overview": {"type": "string", "minLength": 1},
+    "risk_summary": {"type": "string", "minLength": 1},
+    "complaint_summary": {"type": "string", "minLength": 1},
+    "handling_summary": {"type": "string", "minLength": 1},
+    "daily_summary": {"type": "string", "minLength": 1},
+    "operations_summary": {"type": "string", "minLength": 1},
+    "key_points": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 8,
+      "items": {"type": "string", "minLength": 1}
+    },
+    "suggestions": {
+      "type": "array",
+      "maxItems": 5,
+      "items": {"type": "string", "minLength": 1}
+    },
+    "document_markdown": {
+      "type": "string",
+      "maxLength": 20000
+    }
+  }
+}

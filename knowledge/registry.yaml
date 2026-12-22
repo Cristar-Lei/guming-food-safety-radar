@@ -1,0 +1,27 @@
+schema_version: guming.knowledge/v1
+default_domain: food-safety
+domains:
+  food-safety:
+    title: 奶茶门店食安运营知识
+    authority: business-guidance
+    max_files_per_task: 4
+    entrypoints:
+      risk: knowledge/food-safety/risk-playbook.md
+      scorecard: knowledge/food-safety/risk-scorecard.md
+      complaint: knowledge/food-safety/complaint-playbook.md
+      push: knowledge/food-safety/push-style.md
+      archive: knowledge/food-safety/chat-archive-summary.md
+    routing:
+      - when: task.kind in ["daily", "realtime"]
+        files:
+          - knowledge/food-safety/risk-playbook.md
+          - knowledge/food-safety/risk-scorecard.md
+          - knowledge/food-safety/push-style.md
+      - when: any store has complaints
+        files:
+          - knowledge/food-safety/complaint-playbook.md
+      - when: task.kind == "chat_archive"
+        files:
+          - knowledge/food-safety/chat-archive-summary.md
+          - knowledge/food-safety/risk-playbook.md
+          - knowledge/food-safety/complaint-playbook.md

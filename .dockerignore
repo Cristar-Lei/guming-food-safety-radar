@@ -1,0 +1,15 @@
+.git
+.gitignore
+.env
+.venv
+__pycache__
+*.pyc
+.pytest_cache
+data
+logs
+tests
+docs
+demo
+scripts/demo
+runtime/memory/*
+runtime/tasks/*

@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% set title = title %}
+{% block content %}
+<section class="page-head">
+  <div><h1>{{ title }}</h1><p class="muted">区域标签前缀用于匹配门店；卡片统一发到配置群。区域经理请直接从已同步的群成员目录选择，系统会自动使用其 Open ID，不需要也不建议手工复制。</p></div>
+</section>
+{% set selected_open_id = recipient.get('open_id','') if recipient else '' %}
+{% set ns = namespace(selected_in_directory=false) %}
+{% for member in group_members|default([]) if member.open_id %}
+  {% if member.open_id == selected_open_id %}{% set ns.selected_in_directory = true %}{% endif %}
+{% endfor %}
+<form class="panel form-grid" method="post">
+  <label>匹配字段
+    <select name="match_field">
+      {% for value, label in match_fields.items() %}
+        <option value="{{ value }}" {{ 'selected' if recipient and recipient.get('match_field') == value else '' }}>{{ label }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <label>前缀<input name="prefix" required value="{{ recipient.get('prefix','') if recipient else '' }}" placeholder="例如：华东-浙江-杭州-拱墅"></label>
+  <label>群昵称 / 区域经理<input name="display_name" required value="{{ recipient.get('display_name','') if recipient else '' }}" placeholder="例如：杭州拱墅区"></label>
+  <label>绑定飞书区域经理
+    <select name="member_open_id">
+      <option value="" {{ 'selected' if not selected_open_id else '' }}>暂不绑定（卡片不会真实 @ 到人）</option>
+      {% for member in group_members|default([]) if member.open_id %}
+      <option value="{{ member.open_id }}" {{ 'selected' if member.open_id == selected_open_id else '' }}>
+        {{ member.name or member.user_id or '未命名成员' }}{% if member.user_id %}（{{ member.user_id }}）{% endif %}
+      </option>
+      {% endfor %}
+      {% if selected_open_id and not ns.selected_in_directory %}
+      <option value="{{ selected_open_id }}" selected>当前已绑定成员（不在最近一次同步列表，建议重新同步后选择）</option>
+      {% endif %}
+    </select>
+    <small class="muted">列表来自“从群成员同步 Open ID”。飞书客户端看不到 Open ID，这里也不需要你填写；选成员姓名即可。列表为空时先返回区域负责人页同步群成员。</small>
+  </label>
+  <label>状态
+    <select name="enabled">
+      <option value="1" {{ 'selected' if not recipient or recipient.get('enabled') else '' }}>启用</option>
+      <option value="0" {{ 'selected' if recipient and not recipient.get('enabled') else '' }}>停用</option>
+    </select>
+  </label>
+  <div class="form-actions span-2">
+    <button class="btn btn-primary" type="submit">保存</button>
+    <a class="btn" href="{{ url_for('recipient_list') }}">取消</a>
+  </div>
+</form>
+{% endblock %}

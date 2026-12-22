@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% set title = "区域视图" %}
+{% block content %}
+<section class="page-head">
+  <div>
+    <h1>区域视图</h1>
+    <p class="muted">按大区、城市、区查看门店；当前数据日期 {{ report_date }}</p>
+  </div>
+</section>
+
+{% if region_issue_count %}
+<div class="alert alert-warn">
+  当前筛选下有 {{ region_issue_count }} 家门店的区域标签缺少区/县或与行政区划不匹配。旧版本数据可点击仪表盘的“重建门店数据”修复，也可以到门店页逐条修正。
+</div>
+{% endif %}
+
+<section class="panel">
+  <div class="scope-nav">
+    <div class="scope-row">
+      <span class="scope-label">大区</span>
+      {% for option in scope_options.macros %}
+      <a class="scope-btn {{ 'active' if selected.macro == option.value else '' }}"
+         href="{{ url_for('area_view') if not option.value else url_for('area_view', macro=option.value) }}">
+        {{ option.label }} <span>{{ option.count }}</span>
+      </a>
+      {% endfor %}
+    </div>
+    {% if selected.macro %}
+    <div class="scope-row">
+      <span class="scope-label">城市</span>
+      {% for option in scope_options.cities %}
+      <a class="scope-btn {{ 'active' if selected.city == option.value else '' }}"
+         href="{{ url_for('area_view', macro=selected.macro) if not option.value else url_for('area_view', macro=selected.macro, province=option.province, city=option.value) }}">
+        {% if option.province_label and option.province_label != option.label %}{{ option.province_label }} · {% endif %}{{ option.label }} <span>{{ option.count }}</span>
+      </a>
+      {% endfor %}
+    </div>
+    {% endif %}
+    {% if selected.city %}
+    <div class="scope-row">
+      <span class="scope-label">区</span>
+      {% for option in district_options %}
+      <a class="scope-btn {{ 'active' if selected.district == option.value else '' }}"
+         href="{{ url_for('area_view', macro=selected.macro, province=selected.province, city=selected.city) if not option.value else url_for('area_view', macro=selected.macro, province=selected.province, city=selected.city, district=option.value) }}">
+        {{ option.label }} <span>{{ option.count }}</span>
+      </a>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </div>
+  <div class="hint">当前范围：{{ scope_path }} · 匹配 {{ item_count }} 家门店。</div>
+</section>
+
+{% for group in item_groups %}
+<section class="panel scope-group">
+  <div class="scope-group-head">
+    <div>
+      <h2>{{ group.city_label }}</h2>
+      <span class="muted">{{ group.macro_label }} / {{ group.province_label }} · {{ group.rows|length }} 家门店</span>
+    </div>
+    <a class="btn btn-small" href="{{ url_for('store_list', macro=group.macro, city=group.city) }}">在门店页查看</a>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>区域标签</th><th>门店</th><th>编码</th><th>风险</th><th>分数</th><th>操作</th></tr></thead>
+      <tbody>
+      {% for item in group.rows %}
+        <tr>
+          <td><strong>{{ item.region_label }}</strong><br><small class="muted">{{ item.region_path }}</small>
+            {% if item.region_issues %}<br><small class="text-warn">⚠ {{ item.region_issues|join('；') }}</small>{% endif %}
+          </td>
+          <td>{{ item.name }}<br><small class="muted">{{ item.address }}</small></td>
+          <td><code>{{ item.store_code }}</code></td>
+          <td>
+            {% if item.risk_level %}
+              <span class="badge badge-{{ item.risk_level }}">{{ item.risk_level|risk_label }}</span>
+            {% else %}
+              <span class="muted">未分析</span>
+            {% endif %}
+          </td>
+          <td>{{ item.risk_score if item.risk_score is not none else '-' }}</td>
+          <td class="row-actions">
+            <a class="btn btn-small" href="{{ url_for('store_edit', store_id=item.id) }}">编辑</a>
+            <a class="btn btn-small" href="{{ url_for('data_browser', table='iot_readings', store_id=item.id) }}">数据</a>
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% else %}
+<section class="panel"><p class="empty">当前筛选没有门店。</p></section>
+{% endfor %}
+{% endblock %}

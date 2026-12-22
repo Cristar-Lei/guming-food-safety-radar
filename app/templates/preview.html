@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% set title = "推送预览" %}
+{% block content %}
+<section class="page-head">
+  <div><h1>昨日城市日报预览</h1><p class="muted">复盘日期 {{ report.report_date }} · 共 {{ groups|length }} 个城市 · 包含门店异常与处理情况</p></div>
+  <div class="actions">
+    <a class="btn" href="{{ url_for('dashboard') }}">返回仪表盘</a>
+    <a class="btn" href="{{ url_for('recipient_list') }}">区域配置</a>
+    <form method="post" action="{{ url_for('push_now') }}"><button class="btn btn-primary" type="submit">立即推送昨日日报</button></form>
+  </div>
+</section>
+{% if items %}
+  {% for item in items %}
+  <section class="panel">
+    <div class="panel-head">
+      <h2>{{ item.region }}</h2>
+      <span class="muted">{{ ('可真实 @ 本城市 ' ~ item.open_ids|length ~ ' 位区域经理') if item.open_ids else '未绑定 Open ID，无法真实 @；请到区域负责人页同步群成员并选择成员' }} · {{ item.risks|length }} 家门店 · 分析：{{ '规则分析' if item.insight.source == 'fallback' else 'AI 分析' }}</span>
+    </div>
+    <pre class="message-box">{{ item.text }}</pre>
+    <details><summary>查看该城市的飞书卡片 JSON</summary><pre>{{ item.card_json }}</pre></details>
+  </section>
+  {% endfor %}
+{% else %}
+<section class="panel"><p class="empty">昨日没有可发送的门店食安日报。</p></section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Guming Agent Task",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "kind", "region", "report_date", "stores", "memory", "knowledge"],
+  "properties": {
+    "schema_version": {"const": "guming.agent-task/v1"},
+    "kind": {"enum": ["daily", "realtime"]},
+    "region": {"type": "string", "minLength": 1},
+    "report_date": {"type": "string", "format": "date"},
+    "stores": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["store_id", "store_name", "level", "score", "findings", "complaints", "rule_advice", "handling"],
+        "properties": {
+          "store_id": {"type": "integer"},
+          "store_code": {"type": "string"},
+          "store_name": {"type": "string"},
+          "level": {"enum": ["low", "medium", "high", "severe"]},
+          "score": {"type": "integer"},
+          "findings": {"type": "array"},
+          "complaints": {"type": "array"},
+          "rule_advice": {"type": "array", "items": {"type": "string"}},
+          "handling": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["status", "label", "handler_name", "note", "handled_at"],
+            "properties": {
+              "status": {"enum": ["none", "pending", "processing", "resolved", "verified"]},
+              "label": {"type": "string"},
+              "handler_name": {"type": "string"},
+              "note": {"type": "string"},
+              "handled_at": {"type": ["string", "null"]}
+            }
+          }
+        }
+      }
+    },
+    "memory": {"type": "array", "items": {"type": "object"}},
+    "knowledge": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["router", "files"],
+      "properties": {
+        "router": {"type": "string"},
+        "files": {"type": "array", "items": {"type": "string"}}
+      }
+    }
+  }
+}
